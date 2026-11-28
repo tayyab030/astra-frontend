@@ -205,11 +205,16 @@ export default function WealthPage() {
 
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
         <TabsList className="astra-tabs grid w-fit mx-auto grid-cols-5">
-          {WEALTH_TABS.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value} className="astra-tab">
-              {tab.label}
-            </TabsTrigger>
-          ))}
+          {WEALTH_TABS.map((tab) => {
+            const loanCount = loans.summary.open_count
+            const label =
+              tab.value === "loans" && loanCount > 0 ? `Loans(${loanCount})` : tab.label
+            return (
+              <TabsTrigger key={tab.value} value={tab.value} className="astra-tab">
+                {label}
+              </TabsTrigger>
+            )
+          })}
         </TabsList>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
