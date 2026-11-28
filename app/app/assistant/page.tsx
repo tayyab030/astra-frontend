@@ -14,6 +14,7 @@ import {
   createAssistantConversation,
   deleteAssistantConversation,
   fetchAssistantSpeechWav,
+  formatAssistantChatError,
   getAssistantConversation,
   getAssistantErrorMessage,
   listAssistantConversations,
@@ -42,6 +43,10 @@ type Message = {
   content: string
   role: "user" | "assistant"
   timestamp: Date
+  /** When set, this bubble is a failed send — show Try again for this user text. */
+  errorRetryText?: string
+  errorRetryAfterMs?: number
+  errorRetryReadyAt?: number
 }
 
 const WELCOME: Message = {
@@ -92,6 +97,7 @@ export default function AssistantPage() {
   const [activeTitle, setActiveTitle] = useState("New chat")
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [historyBusy, setHistoryBusy] = useState(false)
+  const [retryTick, setRetryTick] = useState(0)
 
   const queryClient = useQueryClient()
   const dispatch = useAppDispatch()
@@ -367,21 +373,62 @@ export default function AssistantPage() {
         }
       }
     } catch (err) {
-      const message = getAssistantErrorMessage(err, "Failed to reach Astra.")
+      const formatted = formatAssistantChatError(err, "Failed to reach Astra.")
+      const readyAt = formatted.retryable
+        ? Date.now() + formatted.retryAfterMs
+        : undefined
       setMessages((prev) => [
         ...prev,
         {
           id: createId(),
-          content: message,
+          content: formatted.message,
           role: "assistant",
           timestamp: new Date(),
+          errorRetryText: formatted.retryable ? text : undefined,
+          errorRetryAfterMs: formatted.retryAfterMs,
+          errorRetryReadyAt: readyAt,
         },
       ])
-      setError(message)
+      setError(formatted.message)
     } finally {
       setIsLoading(false)
     }
   }
+
+  const handleRetryFailedMessage = (message: Message) => {
+    const retryText = message.errorRetryText?.trim()
+    if (!retryText || isLoading) return
+    if (message.errorRetryReadyAt && Date.now() < message.errorRetryReadyAt) {
+      return
+    }
+
+    setMessages((prev) => {
+      const withoutError = prev.filter((item) => item.id !== message.id)
+      let removedUser = false
+      const next: Message[] = []
+      for (let i = withoutError.length - 1; i >= 0; i -= 1) {
+        const item = withoutError[i]
+        if (!removedUser && item.role === "user" && item.content === retryText) {
+          removedUser = true
+          continue
+        }
+        next.push(item)
+      }
+      return next.reverse()
+    })
+    setError(null)
+    void handleSendText(retryText)
+  }
+
+  useEffect(() => {
+    const pending = messages.some(
+      (item) =>
+        item.errorRetryReadyAt != null && item.errorRetryReadyAt > Date.now()
+    )
+    if (!pending) return
+    const id = window.setInterval(() => setRetryTick((value) => value + 1), 500)
+    return () => window.clearInterval(id)
+  }, [messages])
 
   const startRecording = async () => {
     if (isLoading || isSpeaking || isTranscribing) return
@@ -714,12 +761,40 @@ export default function AssistantPage() {
                           className={`inline-block rounded-lg p-3 ${
                             message.role === "user"
                               ? "astra-panel text-foreground"
-                              : "border border-border bg-muted text-foreground"
+                              : message.errorRetryText
+                                ? "border border-destructive/40 bg-destructive/10 text-foreground"
+                                : "border border-border bg-muted text-foreground"
                           }`}
                         >
                           <p className="text-sm leading-relaxed whitespace-pre-wrap">
                             {message.content}
                           </p>
+                          {message.errorRetryText ? (
+                            <div className="mt-3">
+                              {(() => {
+                                void retryTick
+                                const readyAt = message.errorRetryReadyAt ?? 0
+                                const remainingMs = Math.max(0, readyAt - Date.now())
+                                const remainingSec = Math.ceil(remainingMs / 1000)
+                                const canRetry =
+                                  remainingMs <= 0 && !isLoading && !isTranscribing
+                                return (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-8"
+                                    disabled={!canRetry}
+                                    onClick={() => handleRetryFailedMessage(message)}
+                                  >
+                                    {canRetry
+                                      ? "Try again"
+                                      : `Try again in ${remainingSec}s`}
+                                  </Button>
+                                )
+                              })()}
+                            </div>
+                          ) : null}
                         </div>
                         <p className="mt-1 text-xs text-muted-foreground">
                           {formatMessageTime(message.timestamp)}
@@ -745,7 +820,37 @@ export default function AssistantPage() {
           </div>
         </Card>
 
-        {error ? <p className="mb-3 text-sm text-destructive">{error}</p> : null}
+        {error ? (
+          <div className="mb-3 flex flex-wrap items-center gap-3">
+            <p className="text-sm text-destructive">{error}</p>
+            {(() => {
+              void retryTick
+              const failed = [...messages]
+                .reverse()
+                .find((item) => item.errorRetryText)
+              if (!failed?.errorRetryText) return null
+              const remainingMs = Math.max(
+                0,
+                (failed.errorRetryReadyAt ?? 0) - Date.now()
+              )
+              const remainingSec = Math.ceil(remainingMs / 1000)
+              const canRetry =
+                remainingMs <= 0 && !isLoading && !isTranscribing
+              return (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8"
+                  disabled={!canRetry}
+                  onClick={() => handleRetryFailedMessage(failed)}
+                >
+                  {canRetry ? "Try again" : `Try again in ${remainingSec}s`}
+                </Button>
+              )
+            })()}
+          </div>
+        ) : null}
 
         <Card className="astra-card">
           <div className="p-4">
