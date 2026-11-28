@@ -3,13 +3,23 @@ import {
   LEGACY_INCOME_CATEGORY,
   WEALTH_CATEGORIES,
   WEALTH_EXPENSE_CATEGORIES,
-  type WealthCategoryValue,
 } from "../_components/constants"
+import {
+  WEALTH_FARM_EXPENSE_CATEGORIES,
+  WEALTH_FARM_INCOME_CATEGORIES,
+} from "../_components/farm-categories"
 
 const wealthCategoryValues = [
   ...WEALTH_CATEGORIES.map((category) => category.value),
+  ...WEALTH_FARM_EXPENSE_CATEGORIES.map((category) => category.value),
+  ...WEALTH_FARM_INCOME_CATEGORIES.map((category) => category.value),
   LEGACY_INCOME_CATEGORY,
-] as unknown as [WealthCategoryValue, ...WealthCategoryValue[]]
+] as unknown as [string, ...string[]]
+
+const expenseCategoryValues = [
+  ...WEALTH_EXPENSE_CATEGORIES.map((category) => category.value),
+  ...WEALTH_FARM_EXPENSE_CATEGORIES.map((category) => category.value),
+] as unknown as [string, ...string[]]
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/
 
@@ -21,11 +31,7 @@ const transactionSchema = z.object({
   category: z
     .string()
     .min(1, "Category is required")
-    .refine(
-      (value): value is WealthCategoryValue =>
-        wealthCategoryValues.includes(value as WealthCategoryValue),
-      "Category is required"
-    ),
+    .refine((value) => wealthCategoryValues.includes(value), "Category is required"),
   date: z.string().regex(datePattern, "Date is required"),
 })
 
@@ -38,19 +44,12 @@ const transactionDefaultValues = {
 
 type TransactionFormValues = z.input<typeof transactionSchema>
 
-const expenseCategoryValues = WEALTH_EXPENSE_CATEGORIES.map(
-  (category) => category.value,
-) as unknown as [WealthCategoryValue, ...WealthCategoryValue[]]
-
 const budgetSchema = z
   .object({
     category: z
       .string()
       .min(1, "Category is required")
-      .refine(
-        (value) => expenseCategoryValues.includes(value as WealthCategoryValue),
-        "Category is required",
-      ),
+      .refine((value) => expenseCategoryValues.includes(value), "Category is required"),
     amount: z.coerce
       .number({ invalid_type_error: "Limit is required" })
       .positive("Limit must be greater than 0"),

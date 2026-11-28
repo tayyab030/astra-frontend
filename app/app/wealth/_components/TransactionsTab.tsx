@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Button } from "@/components/ui/button"
@@ -8,7 +8,15 @@ import { useOpenActionParam } from "@/hooks/useOpenActionParam"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { ListRowsSkeleton } from "@/components/skeletons"
 import {
   Dialog,
@@ -33,10 +41,33 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
 import { TabsContent } from "@/components/ui/tabs"
-import { Edit, EllipsisVertical, Plus, Receipt, Trash2, TrendingDown, TrendingUp } from "lucide-react"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import {
+  Download,
+  Edit,
+  EllipsisVertical,
+  LayoutList,
+  Plus,
+  Receipt,
+  Search,
+  Table2,
+  Trash2,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react"
+import { toast } from "sonner"
 import { DatePicker } from "@/components/ui/date-picker"
 import { useCurrency } from "@/hooks/useCurrency"
+import { useAppSelector } from "@/store/hooks"
 import { cn } from "@/lib/utils"
 import type {
   CreateTransactionPayload,
@@ -52,7 +83,13 @@ import {
 } from "../_schemas/wealth.schema"
 import { FormFieldError } from "./FormFieldError"
 import { WealthEmptyState } from "./WealthEmptyState"
-import { WEALTH_EXPENSE_CATEGORIES, WEALTH_INCOME_CATEGORIES, getCategoryLabel } from "./constants"
+import {
+  getCategoryLabel,
+  getCategoryStyle,
+  getExpenseCategoriesForScope,
+  getIncomeCategoriesForScope,
+} from "./constants"
+import { exportTransactionsPdf } from "../_utils/exportTransactionsPdf"
 
 const primaryButtonClassName =
   "bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white border border-cyan-400/20 font-mono shadow-lg shadow-cyan-500/25"
@@ -61,6 +98,9 @@ const inputClassName =
   "font-mono bg-slate-900/50 border-slate-600/50 text-white placeholder:text-slate-500 focus:border-cyan-500/50 focus:ring-cyan-500/20"
 
 const fieldClassName = "space-y-2"
+
+type DialogMode = "add" | "edit"
+type TransactionsView = "list" | "table"
 
 function getTodayDateValue() {
   return new Date().toISOString().split("T")[0]
@@ -81,7 +121,55 @@ function parseTransactionDateForInput(value: string) {
   return getTodayDateValue()
 }
 
-type DialogMode = "add" | "edit"
+function TransactionActionsMenu({
+  transaction,
+  openMenuId,
+  setOpenMenuId,
+  onEdit,
+  onDelete,
+}: {
+  transaction: WealthTransaction
+  openMenuId: string | null
+  setOpenMenuId: (id: string | null) => void
+  onEdit: (transaction: WealthTransaction) => void
+  onDelete: (id: string) => void
+}) {
+  return (
+    <DropdownMenu
+      modal={false}
+      open={openMenuId === transaction.id}
+      onOpenChange={(open) => setOpenMenuId(open ? transaction.id : null)}
+    >
+      <DropdownMenuTrigger
+        type="button"
+        className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/50"
+      >
+        <EllipsisVertical className="h-4 w-4" />
+        <span className="sr-only">Open transaction menu</span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        className="z-[100] bg-slate-800 border-slate-600/50 text-slate-200"
+      >
+        <DropdownMenuItem
+          className="font-mono cursor-pointer focus:bg-slate-700 focus:text-slate-100"
+          onSelect={() => onEdit(transaction)}
+        >
+          <Edit className="mr-2 h-4 w-4" />
+          Edit
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          variant="destructive"
+          className="font-mono cursor-pointer focus:bg-red-500/10 focus:text-red-400"
+          onSelect={() => onDelete(transaction.id)}
+        >
+          <Trash2 className="mr-2 h-4 w-4" />
+          Delete
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
 
 interface TransactionsTabProps {
   transactions: WealthTransaction[]
@@ -109,11 +197,19 @@ export function TransactionsTab({
   isDeletingTransaction,
 }: TransactionsTabProps) {
   const { formatCurrency } = useCurrency()
+  const user = useAppSelector((state) => state.user.user)
   const [showDialog, setShowDialog] = useState(false)
   const [dialogMode, setDialogMode] = useState<DialogMode>("add")
   const [editingId, setEditingId] = useState<string | null>(null)
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
+  const [searchQuery, setSearchQuery] = useState("")
+  const [categoryFilter, setCategoryFilter] = useState("all")
+  const [view, setView] = useState<TransactionsView>("list")
+  const [isExporting, setIsExporting] = useState(false)
+
+  const expenseCategories = getExpenseCategoriesForScope(scope)
+  const incomeCategories = getIncomeCategoriesForScope(scope)
 
   const {
     register,
@@ -132,6 +228,25 @@ export function TransactionsTab({
 
   const category = watch("category")
   const date = watch("date")
+
+  const filteredTransactions = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase()
+
+    return transactions.filter((transaction) => {
+      if (categoryFilter !== "all" && transaction.category !== categoryFilter) {
+        return false
+      }
+
+      if (!query) return true
+
+      const label = getCategoryLabel(transaction.category, scope).toLowerCase()
+      return (
+        transaction.description.toLowerCase().includes(query) ||
+        label.includes(query) ||
+        transaction.category.toLowerCase().includes(query)
+      )
+    })
+  }, [transactions, searchQuery, categoryFilter, scope])
 
   const resetForm = () => {
     reset({
@@ -207,6 +322,38 @@ export function TransactionsTab({
 
   const transactionToDelete = transactions.find((transaction) => transaction.id === deleteId)
   const isSaving = isCreatingTransaction || isUpdatingTransaction
+  const hasActiveFilters = searchQuery.trim().length > 0 || categoryFilter !== "all"
+
+  const handleExportPdf = () => {
+    if (filteredTransactions.length === 0) {
+      toast.error("Nothing to export", {
+        description: "Adjust filters or add transactions first.",
+      })
+      return
+    }
+
+    setIsExporting(true)
+    try {
+      const userName =
+        [user?.first_name, user?.last_name].filter(Boolean).join(" ").trim() ||
+        user?.username ||
+        user?.email ||
+        ""
+      const filename = exportTransactionsPdf({
+        transactions: filteredTransactions,
+        scope,
+        formatCurrency,
+        searchQuery,
+        categoryFilter,
+        userName,
+      })
+      toast.success("PDF downloaded", { description: filename })
+    } catch {
+      toast.error("Couldn’t generate PDF")
+    } finally {
+      setIsExporting(false)
+    }
+  }
 
   return (
     <TabsContent value="transactions" className="space-y-6">
@@ -289,19 +436,31 @@ export function TransactionsTab({
                     >
                       <SelectGroup>
                         <SelectLabel className="font-mono text-slate-400">Expenses</SelectLabel>
-                        {WEALTH_EXPENSE_CATEGORIES.map((cat) => (
-                          <SelectItem key={cat.value} value={cat.value} className="font-mono">
-                            {cat.label}
-                          </SelectItem>
-                        ))}
+                        {expenseCategories.map((cat) => {
+                          const Icon = getCategoryStyle(cat.value, scope).icon
+                          return (
+                            <SelectItem key={cat.value} value={cat.value} className="font-mono">
+                              <span className="flex items-center gap-2">
+                                <Icon className="h-3.5 w-3.5 text-slate-300" />
+                                {cat.label}
+                              </span>
+                            </SelectItem>
+                          )
+                        })}
                       </SelectGroup>
                       <SelectGroup>
                         <SelectLabel className="font-mono text-slate-400">Income</SelectLabel>
-                        {WEALTH_INCOME_CATEGORIES.map((cat) => (
-                          <SelectItem key={cat.value} value={cat.value} className="font-mono">
-                            {cat.label}
-                          </SelectItem>
-                        ))}
+                        {incomeCategories.map((cat) => {
+                          const Icon = getCategoryStyle(cat.value, scope).icon
+                          return (
+                            <SelectItem key={cat.value} value={cat.value} className="font-mono">
+                              <span className="flex items-center gap-2">
+                                <Icon className="h-3.5 w-3.5 text-slate-300" />
+                                {cat.label}
+                              </span>
+                            </SelectItem>
+                          )
+                        })}
                       </SelectGroup>
                     </SelectContent>
                   </Select>
@@ -340,9 +499,108 @@ export function TransactionsTab({
       </div>
 
       <Card className="bg-gradient-to-br from-slate-800/50 to-slate-700/50 border-slate-600/30 backdrop-blur-sm">
-        <CardHeader>
-          <CardTitle className="font-mono text-slate-200">Recent Transactions</CardTitle>
-          <CardDescription className="font-mono text-slate-400">Your latest financial activity</CardDescription>
+        <CardHeader className="space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <CardTitle className="font-mono text-slate-200">Recent Transactions</CardTitle>
+              <CardDescription className="font-mono text-slate-400">
+                Filter by text or category · switch between list and table
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="font-mono border-slate-600/50 bg-slate-900/50 text-slate-200 hover:bg-slate-800 hover:text-white"
+                onClick={handleExportPdf}
+                disabled={isLoading || isExporting || filteredTransactions.length === 0}
+              >
+                <Download className="mr-1.5 h-4 w-4" />
+                Export
+              </Button>
+              <ToggleGroup
+                type="single"
+                value={view}
+                onValueChange={(value) => {
+                  if (value === "list" || value === "table") setView(value)
+                }}
+                variant="outline"
+                size="sm"
+                className="bg-slate-900/50 border border-slate-600/50 rounded-md"
+              >
+                <ToggleGroupItem
+                  value="list"
+                  aria-label="List view"
+                  className="font-mono text-xs px-3 data-[state=on]:bg-cyan-500/20 data-[state=on]:text-cyan-200 text-slate-400 border-0"
+                >
+                  <LayoutList className="h-4 w-4 mr-1.5" />
+                  List
+                </ToggleGroupItem>
+                <ToggleGroupItem
+                  value="table"
+                  aria-label="Table view"
+                  className="font-mono text-xs px-3 data-[state=on]:bg-cyan-500/20 data-[state=on]:text-cyan-200 text-slate-400 border-0"
+                >
+                  <Table2 className="h-4 w-4 mr-1.5" />
+                  Table
+                </ToggleGroupItem>
+              </ToggleGroup>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1 min-w-0">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+              <Input
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Search by description or category…"
+                className={cn(inputClassName, "pl-9")}
+              />
+            </div>
+            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+              <SelectTrigger className="font-mono bg-slate-900/50 border-slate-600/50 text-white w-full sm:w-[220px]">
+                <SelectValue placeholder="All categories" />
+              </SelectTrigger>
+              <SelectContent
+                position="popper"
+                className="bg-slate-800 border-slate-600/50 max-h-72 overflow-y-auto [&_[data-radix-select-viewport]]:h-auto [&_[data-radix-select-viewport]]:max-h-64"
+              >
+                <SelectItem value="all" className="font-mono">
+                  All categories
+                </SelectItem>
+                <SelectGroup>
+                  <SelectLabel className="font-mono text-slate-400">Expenses</SelectLabel>
+                  {expenseCategories.map((cat) => {
+                    const Icon = getCategoryStyle(cat.value, scope).icon
+                    return (
+                      <SelectItem key={cat.value} value={cat.value} className="font-mono">
+                        <span className="flex items-center gap-2">
+                          <Icon className="h-3.5 w-3.5 text-slate-300" />
+                          {cat.label}
+                        </span>
+                      </SelectItem>
+                    )
+                  })}
+                </SelectGroup>
+                <SelectGroup>
+                  <SelectLabel className="font-mono text-slate-400">Income</SelectLabel>
+                  {incomeCategories.map((cat) => {
+                    const Icon = getCategoryStyle(cat.value, scope).icon
+                    return (
+                      <SelectItem key={cat.value} value={cat.value} className="font-mono">
+                        <span className="flex items-center gap-2">
+                          <Icon className="h-3.5 w-3.5 text-slate-300" />
+                          {cat.label}
+                        </span>
+                      </SelectItem>
+                    )
+                  })}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -353,9 +611,19 @@ export function TransactionsTab({
               title="No transactions yet"
               description="Add your first income or expense to start tracking your financial activity for this period."
             />
-          ) : (
+          ) : filteredTransactions.length === 0 ? (
+            <WealthEmptyState
+              icon={Search}
+              title="No matching transactions"
+              description={
+                hasActiveFilters
+                  ? "Try a different search term or category filter."
+                  : "No transactions found for this period."
+              }
+            />
+          ) : view === "list" ? (
             <div className="space-y-4">
-              {transactions.map((transaction) => (
+              {filteredTransactions.map((transaction) => (
                 <div
                   key={transaction.id}
                   className="flex items-center justify-between p-3 rounded-lg bg-slate-900/30 border border-slate-600/30"
@@ -371,16 +639,21 @@ export function TransactionsTab({
                       )}
                     </div>
                     <div className="min-w-0">
-                      <p className="font-semibold font-mono text-slate-200 truncate">{transaction.description}</p>
-                        <p className="text-sm text-slate-400 font-mono">
-                          {getCategoryLabel(transaction.category, scope)} •{" "}
-                          {formatTransactionDate(transaction.date)}
-                        </p>
+                      <p className="font-semibold font-mono text-slate-200 truncate">
+                        {transaction.description}
+                      </p>
+                      <p className="text-sm text-slate-400 font-mono">
+                        {getCategoryLabel(transaction.category, scope)} •{" "}
+                        {formatTransactionDate(transaction.date)}
+                      </p>
                     </div>
                   </div>
                   <div className="relative z-20 flex items-center gap-2 shrink-0">
                     <p
-                      className={`font-semibold font-mono ${transaction.amount > 0 ? "text-green-400" : "text-red-400"}`}
+                      className={cn(
+                        "font-semibold font-mono",
+                        transaction.amount > 0 ? "text-green-400" : "text-red-400"
+                      )}
                     >
                       {formatCurrency(transaction.amount, {
                         minimumFractionDigits: 2,
@@ -389,43 +662,76 @@ export function TransactionsTab({
                       })}
                     </p>
                     {!readOnly && (
-                      <DropdownMenu
-                        modal={false}
-                        open={openMenuId === transaction.id}
-                        onOpenChange={(open) => setOpenMenuId(open ? transaction.id : null)}
-                      >
-                        <DropdownMenuTrigger
-                          type="button"
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/50"
-                        >
-                          <EllipsisVertical className="h-4 w-4" />
-                          <span className="sr-only">Open transaction menu</span>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent
-                          align="end"
-                          className="z-[100] bg-slate-800 border-slate-600/50 text-slate-200"
-                        >
-                          <DropdownMenuItem
-                            className="font-mono cursor-pointer focus:bg-slate-700 focus:text-slate-100"
-                            onSelect={() => openEditDialog(transaction)}
-                          >
-                            <Edit className="mr-2 h-4 w-4" />
-                            Edit
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            variant="destructive"
-                            className="font-mono cursor-pointer focus:bg-red-500/10 focus:text-red-400"
-                            onSelect={() => openDeleteDialog(transaction.id)}
-                          >
-                            <Trash2 className="mr-2 h-4 w-4" />
-                            Delete
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      <TransactionActionsMenu
+                        transaction={transaction}
+                        openMenuId={openMenuId}
+                        setOpenMenuId={setOpenMenuId}
+                        onEdit={openEditDialog}
+                        onDelete={openDeleteDialog}
+                      />
                     )}
                   </div>
                 </div>
               ))}
+            </div>
+          ) : (
+            <div className="rounded-lg border border-slate-600/40 overflow-hidden bg-slate-900/20">
+              <Table>
+                <TableHeader className="sticky top-0 z-10 bg-slate-900/95 backdrop-blur-sm shadow-sm">
+                  <TableRow className="border-slate-600/50 hover:bg-transparent">
+                    <TableHead className="text-cyan-300 font-mono">Category</TableHead>
+                    <TableHead className="text-cyan-300 font-mono">Description</TableHead>
+                    <TableHead className="text-cyan-300 font-mono">Date</TableHead>
+                    <TableHead className="text-cyan-300 font-mono text-right">Amount</TableHead>
+                    {!readOnly && (
+                      <TableHead className="text-cyan-300 font-mono w-12 text-right">
+                        <span className="sr-only">Actions</span>
+                      </TableHead>
+                    )}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredTransactions.map((transaction) => (
+                    <TableRow
+                      key={transaction.id}
+                      className="border-slate-600/50 hover:bg-slate-700/30"
+                    >
+                      <TableCell className="font-mono text-slate-200">
+                        {getCategoryLabel(transaction.category, scope)}
+                      </TableCell>
+                      <TableCell className="font-mono text-slate-200 max-w-[240px] truncate">
+                        {transaction.description}
+                      </TableCell>
+                      <TableCell className="font-mono text-slate-400">
+                        {formatTransactionDate(transaction.date)}
+                      </TableCell>
+                      <TableCell
+                        className={cn(
+                          "font-mono text-right font-semibold",
+                          transaction.amount > 0 ? "text-green-400" : "text-red-400"
+                        )}
+                      >
+                        {formatCurrency(transaction.amount, {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                          showSign: transaction.amount > 0,
+                        })}
+                      </TableCell>
+                      {!readOnly && (
+                        <TableCell className="text-right">
+                          <TransactionActionsMenu
+                            transaction={transaction}
+                            openMenuId={openMenuId}
+                            setOpenMenuId={setOpenMenuId}
+                            onEdit={openEditDialog}
+                            onDelete={openDeleteDialog}
+                          />
+                        </TableCell>
+                      )}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             </div>
           )}
         </CardContent>

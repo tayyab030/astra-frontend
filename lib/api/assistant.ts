@@ -178,3 +178,34 @@ export function getAssistantErrorMessage(error: unknown, fallback: string) {
   }
   return fallback
 }
+
+export function isAssistantRateLimitMessage(message: string) {
+  return /rate limit reached|tokens per minute|\bTPM\b|try again in [\d.]+\s*s/i.test(
+    message
+  )
+}
+
+/** Friendly chat copy + retry metadata for Groq / provider rate limits. */
+export function formatAssistantChatError(
+  error: unknown,
+  fallback: string
+): { message: string; retryable: boolean; retryAfterMs: number } {
+  const status = (error as { response?: { status?: number } })?.response?.status
+  const raw = getAssistantErrorMessage(error, fallback)
+  const rateLimited = status === 429 || isAssistantRateLimitMessage(raw)
+
+  if (!rateLimited) {
+    return { message: raw, retryable: false, retryAfterMs: 0 }
+  }
+
+  const match = raw.match(/try again in ([\d.]+)\s*s/i)
+  const seconds = match
+    ? Math.max(1, Math.ceil(Number(match[1])))
+    : 8
+
+  return {
+    message: `Astra hit a temporary rate limit. Please try again in about ${seconds}s.`,
+    retryable: true,
+    retryAfterMs: seconds * 1000,
+  }
+}
