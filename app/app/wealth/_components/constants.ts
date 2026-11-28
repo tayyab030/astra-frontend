@@ -31,6 +31,7 @@ export const WEALTH_TABS = [
   { value: "budget", label: "Budget" },
   { value: "categories", label: "Categories" },
   { value: "transactions", label: "Transactions" },
+  { value: "loans", label: "Loans" },
 ] as const
 
 export const WEALTH_SCOPES = [

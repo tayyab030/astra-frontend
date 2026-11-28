@@ -85,8 +85,56 @@ const budgetLimitSchema = z.object({
     .positive("Limit must be greater than 0"),
 })
 
+const takeLoanSchema = z.object({
+  lender: z.string().trim().min(1, "Lender is required").max(120),
+  amount: z.coerce
+    .number({ invalid_type_error: "Amount is required" })
+    .positive("Amount must be greater than 0"),
+  date: z.string().regex(datePattern, "Date is required"),
+  note: z.string().max(255).optional(),
+})
+
+const payLoanSchema = z.object({
+  amount: z.coerce
+    .number({ invalid_type_error: "Amount is required" })
+    .positive("Amount must be greater than 0"),
+  date: z.string().regex(datePattern, "Date is required"),
+  note: z.string().max(255).optional(),
+})
+
+const takeLoanDefaultValues = {
+  lender: "",
+  amount: "" as unknown as number,
+  date: "",
+  note: "",
+}
+
+const payLoanDefaultValues = {
+  amount: "" as unknown as number,
+  date: "",
+  note: "",
+}
+
 type BudgetFormValues = z.input<typeof budgetSchema>
 type BudgetLimitFormValues = z.input<typeof budgetLimitSchema>
+type TakeLoanFormValues = z.input<typeof takeLoanSchema>
+type PayLoanFormValues = z.input<typeof payLoanSchema>
 
-export { transactionSchema, transactionDefaultValues, budgetSchema, budgetDefaultValues, budgetLimitSchema }
-export type { TransactionFormValues, BudgetFormValues, BudgetLimitFormValues }
+export {
+  transactionSchema,
+  transactionDefaultValues,
+  budgetSchema,
+  budgetDefaultValues,
+  budgetLimitSchema,
+  takeLoanSchema,
+  takeLoanDefaultValues,
+  payLoanSchema,
+  payLoanDefaultValues,
+}
+export type {
+  TransactionFormValues,
+  BudgetFormValues,
+  BudgetLimitFormValues,
+  TakeLoanFormValues,
+  PayLoanFormValues,
+}

@@ -68,6 +68,8 @@ export const API_ENDPOINTS = {
     TRANSACTION: (id: string) => `/wealth/transactions/${id}/`,
     BUDGETS: "/wealth/budgets/",
     BUDGET: (id: string) => `/wealth/budgets/${id}/`,
+    LOANS: "/wealth/loans/",
+    LOAN_PAY: (id: string) => `/wealth/loans/${id}/pay/`,
   },
 
   // Time track endpoints

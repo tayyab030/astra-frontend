@@ -12,6 +12,7 @@ import { BudgetTab } from "./_components/BudgetTab"
 import { CategoriesTab } from "./_components/CategoriesTab"
 import { OverviewTab } from "./_components/OverviewTab"
 import { ScopeToggle } from "./_components/ScopeToggle"
+import { LoansTab } from "./_components/LoansTab"
 import { TransactionsTab } from "./_components/TransactionsTab"
 import { WealthFilters } from "./_components/WealthFilters"
 import { useWealth } from "./_hooks/useWealth"
@@ -67,6 +68,12 @@ export default function WealthPage() {
     isCreatingBudget,
     isUpdatingBudget,
     isDeletingBudget,
+    loans,
+    isLoadingLoans,
+    takeLoan,
+    payLoan,
+    isTakingLoan,
+    isPayingLoan,
   } = useWealth(filter)
 
   const dashboard = dashboardFor(scope)
@@ -197,7 +204,7 @@ export default function WealthPage() {
       </div>
 
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
-        <TabsList className="astra-tabs grid w-fit mx-auto grid-cols-4">
+        <TabsList className="astra-tabs grid w-fit mx-auto grid-cols-5">
           {WEALTH_TABS.map((tab) => (
             <TabsTrigger key={tab.value} value={tab.value} className="astra-tab">
               {tab.label}
@@ -254,6 +261,15 @@ export default function WealthPage() {
           isCreatingTransaction={isCreatingTransaction}
           isUpdatingTransaction={isUpdatingTransaction}
           isDeletingTransaction={isDeletingTransaction}
+        />
+        <LoansTab
+          loans={loans.loans}
+          outstanding={loans.summary.outstanding}
+          isLoading={isLoadingLoans}
+          onTakeLoan={takeLoan}
+          onPayLoan={payLoan}
+          isTakingLoan={isTakingLoan}
+          isPayingLoan={isPayingLoan}
         />
       </Tabs>
     </div>

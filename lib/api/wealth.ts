@@ -223,3 +223,60 @@ export async function deleteWealthCategoryBudget(id: string) {
   const response = await authApi.delete<{ message: string }>(WEALTH.BUDGET(id))
   return response.data
 }
+
+export interface WealthLoanPayment {
+  id: string
+  amount: number
+  date: string
+  note: string
+}
+
+export interface WealthLoan {
+  id: string
+  lender: string
+  note: string
+  principal_amount: number
+  remaining_amount: number
+  paid_amount: number
+  taken_date: string
+  status: "open" | "paid"
+  payments: WealthLoanPayment[]
+}
+
+export interface WealthLoansResponse {
+  loans: WealthLoan[]
+  summary: {
+    outstanding: number
+    total_taken: number
+    total_paid: number
+    open_count: number
+  }
+}
+
+export interface TakeLoanPayload {
+  lender: string
+  amount: number
+  date: string
+  note?: string
+}
+
+export interface PayLoanPayload {
+  amount: number
+  date: string
+  note?: string
+}
+
+export async function fetchWealthLoans() {
+  const response = await authApi.get<WealthLoansResponse>(WEALTH.LOANS)
+  return response.data
+}
+
+export async function takeWealthLoan(payload: TakeLoanPayload) {
+  const response = await authApi.post<WealthLoan>(WEALTH.LOANS, payload)
+  return response.data
+}
+
+export async function payWealthLoan(id: string, payload: PayLoanPayload) {
+  const response = await authApi.post<WealthLoan>(WEALTH.LOAN_PAY(id), payload)
+  return response.data
+}
