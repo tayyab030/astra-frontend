@@ -9,13 +9,19 @@ import {
   deleteWealthCategoryBudget,
   deleteWealthTransaction,
   fetchWealthDashboard,
+  fetchWealthLoans,
   getWealthErrorMessage,
+  payWealthLoan,
+  takeWealthLoan,
   updateWealthCategoryBudget,
   updateWealthTransaction,
   type CreateCategoryBudgetPayload,
   type CreateTransactionPayload,
+  type PayLoanPayload,
+  type TakeLoanPayload,
   type UpdateCategoryBudgetPayload,
   type UpdateTransactionPayload,
+  type WealthLoansResponse,
 } from "@/lib/api/wealth"
 
 function emptyDashboard(): WealthDashboard {
@@ -48,6 +54,11 @@ export function useWealth(filter: WealthFilter) {
   const farmQuery = useQuery({
     queryKey: ["wealth", "dashboard", "farm", filter],
     queryFn: () => fetchWealthDashboard(filter, "farm"),
+  })
+
+  const loansQuery = useQuery({
+    queryKey: ["wealth", "loans"],
+    queryFn: fetchWealthLoans,
   })
 
   const personal = personalQuery.data
@@ -130,6 +141,34 @@ export function useWealth(filter: WealthFilter) {
     },
   })
 
+  const emptyLoans = (): WealthLoansResponse => ({
+    loans: [],
+    summary: { outstanding: 0, total_taken: 0, total_paid: 0, open_count: 0 },
+  })
+
+  const takeLoanMutation = useMutation({
+    mutationFn: (payload: TakeLoanPayload) => takeWealthLoan(payload),
+    onSuccess: () => {
+      toast.success("Loan recorded")
+      invalidateWealth()
+    },
+    onError: (error) => {
+      toast.error(getWealthErrorMessage(error, "Failed to record loan"))
+    },
+  })
+
+  const payLoanMutation = useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: PayLoanPayload }) =>
+      payWealthLoan(id, payload),
+    onSuccess: () => {
+      toast.success("Loan payment recorded")
+      invalidateWealth()
+    },
+    onError: (error) => {
+      toast.error(getWealthErrorMessage(error, "Failed to record payment"))
+    },
+  })
+
   const dashboardFor = (scope: WealthScope) =>
     (scope === "farm" ? farm : personal) ?? emptyDashboard()
 
@@ -154,5 +193,12 @@ export function useWealth(filter: WealthFilter) {
     isCreatingBudget: createBudgetMutation.isPending,
     isUpdatingBudget: updateBudgetMutation.isPending,
     isDeletingBudget: deleteBudgetMutation.isPending,
+    loans: loansQuery.data ?? emptyLoans(),
+    isLoadingLoans: loansQuery.isLoading,
+    takeLoan: takeLoanMutation.mutateAsync,
+    payLoan: ({ id, data }: { id: string; data: PayLoanPayload }) =>
+      payLoanMutation.mutateAsync({ id, payload: data }),
+    isTakingLoan: takeLoanMutation.isPending,
+    isPayingLoan: payLoanMutation.isPending,
   }
 }
