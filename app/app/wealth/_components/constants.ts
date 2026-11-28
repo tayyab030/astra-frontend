@@ -7,6 +7,7 @@ import {
   Coffee,
   Gamepad2,
   Gift,
+  HardHat,
   HeartPulse,
   Home,
   Laptop,
@@ -50,6 +51,7 @@ export const BUDGET_CATEGORY_STYLES: Record<
   medical: { icon: HeartPulse, color: "from-rose-500 to-red-600" },
   gaming: { icon: Gamepad2, color: "from-violet-500 to-fuchsia-600" },
   grocery: { icon: ShoppingCart, color: "from-lime-500 to-green-600" },
+  construction: { icon: HardHat, color: "from-yellow-500 to-orange-600" },
   waste: { icon: AlertTriangle, color: "from-orange-500 to-amber-500" },
   other: { icon: Tags, color: "from-slate-500 to-slate-600" },
   salary: { icon: Briefcase, color: "from-emerald-500 to-green-600" },
@@ -79,6 +81,7 @@ export const WEALTH_EXPENSE_CATEGORIES = [
   { value: "medical", label: "Medical" },
   { value: "gaming", label: "Gaming" },
   { value: "grocery", label: "Grocery" },
+  { value: "construction", label: "Construction" },
   { value: "waste", label: "Waste Spending" },
   { value: "other", label: "Other" },
 ] as const

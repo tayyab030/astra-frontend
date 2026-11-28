@@ -45,6 +45,7 @@ export const categoryChartConfig = {
   medical: { label: "Medical", color: "#fb7185" },
   gaming: { label: "Gaming", color: "#c084fc" },
   grocery: { label: "Grocery", color: "#a3e635" },
+  construction: { label: "Construction", color: "#facc15" },
   waste: { label: "Waste Spending", color: "#fb923c" },
   other: { label: "Other", color: "#94a3b8" },
 } as const

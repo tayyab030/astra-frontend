@@ -69,7 +69,7 @@ export function ExpenseCategoriesChart({ categoryTotals }: ExpenseCategoriesChar
           content={
             <ChartLegendContent
               nameKey="category"
-              className="text-slate-400 font-mono [&_.recharts-legend-item-text]:text-slate-300"
+              className="text-slate-400 font-mono [&_.recharts-legend-item-text]:text-slate-300 flex-wrap"
             />
           }
         />
