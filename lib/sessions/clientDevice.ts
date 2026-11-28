@@ -49,7 +49,7 @@ export function getWebClientDeviceMeta(): ClientDeviceMeta {
   const client_type: AuthClientType = isDesktop ? "desktop" : "web"
   const device_label = isDesktop
     ? `${os} · Astra desktop`
-    : `${os} · ${browser} · Website`
+    : `${os} · ${browser} · Astra`
 
   return {
     client_type,
