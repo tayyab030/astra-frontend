@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -88,45 +89,93 @@ const SidebarContent = ({ isSidebarOpen }: { isSidebarOpen: boolean }) => {
                     const Icon = item.icon;
                     const isActive = pathname.includes(item.href);
 
-                    return (
+                    const button = (
                         <Button
-                            key={item.id}
                             variant="ghost"
                             className={navButtonClass(isActive, isSidebarOpen)}
                             asChild
                         >
-                            <Link href={item.href}>
+                            <Link href={item.href} aria-label={item.label}>
                                 <Icon className={`${isSidebarOpen ? "mr-3" : ""} h-4 w-4`} />
                                 {isSidebarOpen && item.label}
                             </Link>
                         </Button>
                     );
+
+                    if (isSidebarOpen) return <div key={item.id}>{button}</div>
+
+                    return (
+                        <div key={item.id}>
+                            <Tooltip>
+                                <TooltipTrigger asChild>{button}</TooltipTrigger>
+                                <TooltipContent side="right" sideOffset={8}>
+                                    {item.label}
+                                </TooltipContent>
+                            </Tooltip>
+                        </div>
+                    );
                 })}
 
                 <div className="mt-4 border-t border-border pt-4 space-y-2">
-                    <Button
-                        variant="ghost"
-                        className={navButtonClass(pathname.includes(ROUTES.APP.SETTINGS), isSidebarOpen)}
-                        asChild
-                    >
-                        <Link href={ROUTES.APP.SETTINGS}>
-                            <Settings
-                                className={`${isSidebarOpen ? "mr-3" : ""} h-4 w-4`}
-                            />
-                            {isSidebarOpen && "Settings"}
-                        </Link>
-                    </Button>
-                    <Button
-                        variant="ghost"
-                        className={cn(
-                            "w-full border-transparent font-inter text-destructive hover:bg-destructive/10 hover:text-destructive",
-                            isSidebarOpen ? "justify-start" : "justify-center"
-                        )}
-                        onClick={() => setShowLogoutConfirmation(true)}
-                    >
-                        <LogOut className={`${isSidebarOpen ? "mr-3" : ""} h-4 w-4`} />
-                        {isSidebarOpen && "Logout"}
-                    </Button>
+                    {isSidebarOpen ? (
+                        <Button
+                            variant="ghost"
+                            className={navButtonClass(pathname.includes(ROUTES.APP.SETTINGS), isSidebarOpen)}
+                            asChild
+                        >
+                            <Link href={ROUTES.APP.SETTINGS}>
+                                <Settings className="mr-3 h-4 w-4" />
+                                Settings
+                            </Link>
+                        </Button>
+                    ) : (
+                        <div>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        variant="ghost"
+                                        className={navButtonClass(pathname.includes(ROUTES.APP.SETTINGS), false)}
+                                        asChild
+                                    >
+                                        <Link href={ROUTES.APP.SETTINGS} aria-label="Settings">
+                                            <Settings className="h-4 w-4" />
+                                        </Link>
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent side="right" sideOffset={8}>
+                                    Settings
+                                </TooltipContent>
+                            </Tooltip>
+                        </div>
+                    )}
+                    {isSidebarOpen ? (
+                        <Button
+                            variant="ghost"
+                            className="w-full justify-start border-transparent font-inter text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            onClick={() => setShowLogoutConfirmation(true)}
+                        >
+                            <LogOut className="mr-3 h-4 w-4" />
+                            Logout
+                        </Button>
+                    ) : (
+                        <div>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        variant="ghost"
+                                        className="w-full justify-center border-transparent font-inter text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                        aria-label="Logout"
+                                        onClick={() => setShowLogoutConfirmation(true)}
+                                    >
+                                        <LogOut className="h-4 w-4" />
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent side="right" sideOffset={8}>
+                                    Logout
+                                </TooltipContent>
+                            </Tooltip>
+                        </div>
+                    )}
                 </div>
             </div>
 
