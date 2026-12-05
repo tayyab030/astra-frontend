@@ -13,6 +13,7 @@ export const APP_THEMES = [
   "forest",
   "ember",
   "aurora",
+  "lumen",
 ] as const
 
 export type AppTheme = (typeof APP_THEMES)[number]
@@ -27,6 +28,7 @@ export const DARK_SURFACE_THEMES: readonly AppTheme[] = [
   "forest",
   "ember",
   "aurora",
+  "lumen",
 ]
 
 export type ThemeOption = {
@@ -113,6 +115,15 @@ export const THEME_OPTIONS: ThemeOption[] = [
     activeClass: "border-emerald-300 bg-emerald-400/10 text-emerald-200 shadow-[0_0_18px_rgba(110,231,183,0.32)]",
     swatch: "linear-gradient(135deg, #34d399, #6366f1)",
     swatchBorder: "rgba(110,231,183,0.55)",
+  },
+  {
+    value: "lumen",
+    label: "Lumen",
+    description: "Deep indigo glass with a blue spotlight",
+    accent: "blue",
+    activeClass: "border-blue-300 bg-blue-500/10 text-blue-100 shadow-[0_0_22px_rgba(91,132,255,0.4)]",
+    swatch: "linear-gradient(160deg, #e8eeff 0%, #5b84ff 26%, #141938 68%, #070912 100%)",
+    swatchBorder: "rgba(160, 186, 255, 0.7)",
   },
 ]
 
