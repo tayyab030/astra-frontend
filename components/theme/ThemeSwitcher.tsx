@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import {
+  Aperture,
   Check,
   Droplets,
   Flame,
@@ -40,6 +41,7 @@ const THEME_ICONS: Record<AppTheme, LucideIcon> = {
   forest: Trees,
   ember: Flame,
   aurora: Leaf,
+  lumen: Aperture,
 }
 
 interface ThemeSwitcherProps {

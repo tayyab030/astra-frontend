@@ -1094,7 +1094,7 @@ function SettingsPageContent() {
                     })}
                   </div>
                   <p className="text-xs font-mono text-muted-foreground">
-                    Pick a look for ASTRA. Neon is the classic cyan glow; Ocean, Forest, Ember, and Aurora add richer dark moods.
+                    Pick a look for ASTRA. Neon is the classic cyan glow. Lumen is deep indigo glass with a blue spotlight. Ocean, Forest, Ember, and Aurora add other dark moods.
                   </p>
                 </div>
 

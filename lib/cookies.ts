@@ -13,7 +13,7 @@ export async function setRefreshTokenCookie(token: string) {
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",
     path: "/",
-    maxAge: 7 * 24 * 60 * 60, // 7 days in seconds
+    maxAge: 400 * 24 * 60 * 60, // stay signed in until logout (browser cap)
   });
   // return res;
 }
